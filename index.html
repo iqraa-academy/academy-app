@@ -1076,7 +1076,10 @@ function renderHome(){
         <div class="item-title">🔗 ${sanitize(g.name)}</div>
         <div class="item-meta">المعلم: ${sanitize(te?.name||"—")} · طلاب: ${n}</div>
       </div>
+      <div class="item-actions">
+      <button class="btn btn-success btn-sm" onclick="openGroupPayReminder('${g.id}')">💬 تذكير الدفع</button>
       ${can("manageGroups")?`<button class="btn btn-outline btn-sm" onclick="openGroupForm('${g.id}')">تعديل</button>`:""}
+      </div>
       </div>`;
     }).join("")||`<div class="empty-state"><p>لا مجموعات</p></div>`;
     detail=`<div id="homeDetailPanel"><div class="card-title" style="margin-bottom:10px">المجموعات (${groups.length})</div>${detail}</div>`;
@@ -1616,6 +1619,7 @@ function renderGroups(){
       <div class="item-title">🔗 ${sanitize(g.name)}</div>
       <div class="item-meta">المعلم: ${sanitize(te?.name||"—")}<br>الطلاب: ${sts.map(s=>s.name).join("، ")||"—"}</div></div>
       <div class="item-actions">
+        <button class="btn btn-success btn-sm" onclick="openGroupPayReminder('${g.id}')">💬 تذكير الدفع</button>
         ${can("manageGroups")?`<button class="btn btn-outline btn-sm" onclick="openGroupForm('${g.id}')">تعديل</button>`:""}
         ${can("deleteData")?`<button class="btn btn-danger btn-sm" onclick="deleteGroup('${g.id}')">حذف</button>`:""}
       </div></div>`;
@@ -1630,6 +1634,41 @@ function renderGroups(){
   </div>
   <p style="font-size:12px;color:var(--muted);margin-bottom:10px">اسحب الشاشة للأسفل للتحديث · اضغط الكرت للتصفية</p>
   ${list}`;
+}
+/* ===== تذكير واتساب بدفع المستحقات (لطلاب المجموعة فقط) ===== */
+const PAY_REMINDER_TEXT=`السلام عليكم ورحمة الله وبركاته 🌿
+
+قال الله تعالى: ﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾
+
+أحبتنا أهل القرآن الكرام،
+نسعد باستمراركم معنا في رحلة الحفظ والارتقاء. ونود تذكيركم بحلول موعد تجديد الاشتراك الشهري في *أكاديمية اقرأ وارتقِ لتحفيظ القرآن الكريم* 📖
+
+💳 رقم التحويل: 01094227240
+✅ عن طريق *فودافون كاش* أو *إنستاباي* فقط.
+
+📩 برجاء إرسال صورة التحويل
+
+جزاكم الله خيرًا، وجعل القرآن ربيع قلوبكم 🤍
+
+إدارة أكاديمية اقرأ وارتقِ`;
+function openGroupPayReminder(groupId){
+  const g=cache.groups.find(x=>x.id===groupId);
+  if(!g) return;
+  const sts=cache.students.filter(s=>(s.enrollments||[]).some(e=>e.groupId===groupId)&&!isPaused(s));
+  const q="?text="+encodeURIComponent(PAY_REMINDER_TEXT);
+  // طالب واحد: فتح واتساب مباشرة
+  if(sts.length===1){
+    const href=waLink(sts[0].phone);
+    if(!href){toast("لا يوجد رقم واتساب للطالب","err");return}
+    window.open(href+q,"_blank","noopener");
+    return;
+  }
+  const rows=sts.map(s=>{
+    const href=waLink(s.phone);
+    return `<div class="list-item"><div><div class="item-title">${sanitize(s.name)}</div><div class="item-meta">${sanitize(s.phone||"لا يوجد رقم")}</div></div>
+      ${href?`<a class="btn btn-success btn-sm" href="${href}${q}" target="_blank" rel="noopener" onclick="this.textContent='✓ تم الفتح'" style="text-decoration:none">💬 إرسال</a>`:""}</div>`;
+  }).join("");
+  openModal("تذكير الدفع — "+g.name,rows||`<p style="font-size:12px;color:var(--muted)">لا يوجد طلاب نشطون في هذه المجموعة</p>`);
 }
 function openGroupForm(id){
   if(!requirePerm("manageGroups")) return;
